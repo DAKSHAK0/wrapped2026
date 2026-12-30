@@ -1,0 +1,10 @@
+# Never commit reports, exports or local history.
+private/
+*.json
+*.jsonl
+*.zip
+*.html
+!index.html
+.env*
+node_modules/
+.DS_Store
