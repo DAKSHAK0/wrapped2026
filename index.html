@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Wrapped • Your year in conversation</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#1b1727;--paper:#fff7e9;--lime:#dcff76;--purple:#c5b1ff;--orange:#ff8959}
+body{margin:0;background:var(--ink);color:var(--paper);font:17px/1.48 Arial,sans-serif}
+main{max-width:1040px;margin:auto;padding:26px}
+header,.split,.buttons{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.buttons{justify-content:flex-start}
+small,button,label{font:bold 12px/1.45 monospace;letter-spacing:.07em;text-transform:uppercase}
+button,input{font:inherit;color:inherit;background:transparent;border:1px solid;border-radius:30px;padding:9px 16px}
+button{font:bold 13px/1.4 Arial,sans-serif;cursor:pointer}
+button:hover,button:focus-visible,.primary{background:var(--lime);color:var(--ink)}
+h1,h2,h3,p{margin:0}
+h1,h2,.number{letter-spacing:-.065em;line-height:.94;font-weight:900}
+h1{font-size:clamp(48px,10vw,112px);margin:22px 0}
+h2,.number{font-size:clamp(34px,6.2vw,72px)}
+h3{letter-spacing:-.04em;line-height:1.1;font-size:clamp(24px,4vw,40px)}
+section,article,aside{margin:18px 0;background:#302940;border-radius:26px;padding:clamp(22px,4vw,42px);overflow-wrap:anywhere}
+p{margin-top:14px;max-width:64ch}
+section>small,article>small{display:block;margin-bottom:22px}
+.hero{position:relative;background:var(--orange);color:var(--ink);overflow:hidden;isolation:isolate}
+.hero p{max-width:54%;font-weight:bold;font-size:clamp(17px,2.25vw,23px);line-height:1.22;letter-spacing:-.03em}
+svg{position:absolute;width:48%;height:104%;top:-2%;right:-3%;z-index:-1}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.grid article{margin:0;background:var(--purple);color:var(--ink)}
+.grid article:first-child{background:var(--lime)}
+#bars{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:6px;align-items:end;margin:32px 0 16px}
+#bars button{font-size:13px;border:0;padding:7px 0;border-radius:8px;letter-spacing:0;text-transform:none}
+#bars i{display:block;background:var(--purple);margin:6px 2px;border-radius:6px 6px 0 0}
+#bars [aria-pressed=true]{background:#483f5c;color:var(--lime)}
+#bars [aria-pressed=true] i{background:var(--lime)}
+#month{border-top:1px solid #726789;padding-top:14px;min-height:66px}
+#topics{display:flex;gap:8px;flex-wrap:wrap;margin-top:20px}
+#topics span{border:1px solid var(--purple);border-radius:25px;padding:7px 16px}
+.note,footer{font-size:14px;color:#cbc2dc}
+footer{padding-bottom:36px}
+#story{background:var(--paper);color:var(--ink)}
+#story div{padding:20px 0;border-bottom:1px solid #bcb3a5}
+#story div:last-child{border:0;padding-bottom:0}
+#story h3{font-size:26px}
+#story p{margin-top:6px}
+#notice{color:var(--lime)}
+aside .buttons{margin-top:20px}
+#year{width:100px}
+[hidden]{display:none!important}
+@media(max-width:640px){
+main{padding:12px}header small{font-size:10px}button{padding:8px 11px}
+.hero p{max-width:65%}svg{right:-16%;top:16%}
+#bars{gap:1px}#bars button{font-size:10px}#bars i{margin:6px 1px}
+.grid{grid-template-columns:1fr}.grid,section,aside{gap:12px;margin:12px 0}
+}
+@media print{*{print-color-adjust:exact}header,aside{display:none}section,article,#story div{break-inside:avoid}#story{break-inside:auto}}
+</style>
+<main>
+<header><small>ChatGPT + Codex</small><div class="buttons"><button id="print" hidden>Print / PDF</button><button id="add">Add chats ↗</button></div></header>
+<section class="hero">
+<svg viewBox="0 0 500 500" aria-hidden="true"><g id="petals"></g><circle cx="250" cy="250" r="90" fill="#1b1727"/><circle cx="250" cy="250" r="47" fill="#dcff76"/><circle cx="250" cy="250" r="12" fill="#1b1727"/></svg>
+<small>Your year in conversation</small>
+<h1><span id="label"></span><br>Wrapped</h1>
+<p id="tagline">See what kept you curious this year.</p>
+</section>
+<aside id="importer">
+<h3>Add your ChatGPT history</h3>
+<p>Unzip your ChatGPT data export and select all conversations JSON files together. Your browser processes them locally. Reload to clear the imported data.</p>
+<div class="buttons"><label for="year">Year</label><input id="year" type="number" min="2000" max="2100" required>
+<button class="primary" id="choose">Choose JSON files</button><input type="file" id="files" multiple accept=".json" hidden>
+<button id="reset">Reset</button></div>
+<p role="status" id="notice"></p>
+</aside>
+<div id="results" hidden>
+<p class="note" id="coverage"></p>
+<section>
+<small>01 &nbsp; / &nbsp; By the numbers</small><h2 id="total"></h2>
+<p id="volume"></p><div id="bars" aria-label="Select a month"></div>
+<p id="month" aria-live="polite"></p>
+</section>
+<div class="grid">
+<article><small>02 &nbsp; / &nbsp; Longest streak</small><h2 id="run"></h2><p id="dates"></p></article>
+<article><small>03 &nbsp; / &nbsp; Peak day</small><h2 id="peak"></h2><p id="peakText"></p></article>
+</div>
+<section id="theme"><small>04 &nbsp; / &nbsp; Recurring words</small><h3 id="top"></h3><div id="topics"></div>
+<p class="note">Numbers count threads containing each keyword among their top eight terms. Titles, code and pasted text can influence the results.</p></section>
+<section id="story" hidden><small>Personal highlights &nbsp; / &nbsp; Original snapshot</small></section>
+<footer id="method"></footer>
+</div>
+</main>
+<script src="engine.js"></script>
+<script>
+const seed = /*DATA*/null;
+const zone = seed?.zone || Intl.DateTimeFormat().resolvedOptions().timeZone;
+const initial = seed?.records || [], story = seed?.story || {};
+const $ = id => document.getElementById(id);
+const put = (id,txt) => $(id).textContent = txt;
+const num = n => n.toLocaleString('en-US');
+const count = (n,noun) => num(n)+' '+noun+(n===1?'':'s');
+const label = d => new Date(d).toLocaleDateString('en-GB',{month:'short',day:'numeric',timeZone:'UTC'});
+const names = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ');
+function add(parent,tag,text) {
+  const el = document.createElement(tag); el.textContent = text; parent.append(el); return el;
+}
+for (let i=0;i<24;i++) {
+  const petal = document.createElementNS('http://www.w3.org/2000/svg','ellipse');
+  const attrs = {cx:250,cy:110,rx:28,ry:91,transform:'rotate('+i*15+' 250 250)',fill:i%2?'#c5b1ff':'#1b1727'};
+  for (const [k,v] of Object.entries(attrs)) petal.setAttribute(k,v);
+  $('petals').append(petal);
+}
+$('year').value = seed?.year || 2026;
+$('year').disabled = !!initial.length;
+$('importer').hidden = !!initial.length;
+for (const item of Array.isArray(story.cards) ? story.cards : []) {
+  if (!item?.title || !item.body) continue;
+  $('story').hidden = false;
+  const div = add($('story'),'div',''); add(div,'h3',item.title); add(div,'p',item.body);
+}
+function render(records,year) {
+  const s = Wrapped.summary(records);
+  put('label',year);
+  document.title = year+' Wrapped';
+  $('results').hidden = $('print').hidden = !s.threads;
+  if (!s.threads) return;
+  const best = Math.max(...s.months.map(m=>m.threads));
+  const peakMonth = s.months.findIndex(m=>m.threads===best);
+  put('tagline',story.headline || names[peakMonth]+' led the year with '+count(best,'active thread')+'.');
+  put('coverage',s.sources.Codex+' Codex · '+s.sources.ChatGPT+' ChatGPT · '+s.metadata+' with dates only · '+zone);
+  put('total',count(s.threads,'thread'));
+  put('volume',count(s.days,'active day')+' · '+(s.messages?count(s.messages,'user message')+' · '+count(s.words,'word')+' in available prompts':'Only thread metadata was available.'));
+  $('bars').replaceChildren();
+  s.months.forEach((m,i)=>{
+    const button=add($('bars'),'button',num(m.threads));
+    button.setAttribute('aria-label',names[i]+' · '+count(m.threads,'thread'));
+    const bar=add(button,'i','');
+    bar.style.height=(m.threads?Math.max(5,145*m.threads/best):2)+'px';
+    add(button,'span',names[i]);
+    button.onclick=()=>{
+      for (const b of $('bars').children) b.setAttribute('aria-pressed',String(b===button));
+      put('month',names[i]+' · '+(m.threads?count(m.threads,'thread')+(m.messages?' · '+count(m.messages,'message'):'')+
+        (m.terms.length?' · '+m.terms.map(([term])=>term).join(' / '):''):'No activity in this snapshot.'));
+    };
+  });
+  $('bars').children[peakMonth].click();
+  put('run',count(s.streak,'day'));
+  const start = new Date(Date.parse(s.end)-(s.streak-1)*86400000);
+  put('dates',s.streak===1?'Recorded on '+label(s.end):label(start)+' – '+label(s.end)+' with activity every day.');
+  put('peak',label(s.peak[0]));
+  put('peakText',count(s.peak[1],'distinct thread')+' active in one day.');
+  $('theme').hidden = !s.topics.length;
+  $('topics').replaceChildren();
+  put('top',s.topics[0]?.[0] || '');
+  for (const [word,n] of s.topics) add($('topics'),'span',word+' · '+num(n));
+  const skipped = (seed?.warnings?.invalidLines||0)+(seed?.warnings?.noMetadata||0);
+  put('method','Based on available records from '+label(s.first)+' to '+label(s.last)+' '+year+
+    '. Activity uses dated user messages, or creation dates for metadata-only threads. A thread can appear in several months. Monthly keywords describe the whole thread. Counts may include automated prompts. '+
+    (skipped?skipped+' malformed lines or sessions without metadata were skipped. ':'')+
+    'This private report may contain sensitive terms. Review it before sharing.');
+}
+render(initial,Number($('year').value));
+$('add').onclick=()=>{ $('importer').hidden=false; $('importer').scrollIntoView({block:'center'}); $('choose').focus(); };
+$('reset').onclick=()=>location.reload();
+$('print').onclick=()=>window.print();
+$('choose').onclick=()=>{if ($('year').reportValidity()) $('files').click();};
+async function* chunks(file) {
+  const reader=file.stream().pipeThrough(new TextDecoderStream()).getReader();
+  try { while (true) { const {done,value}=await reader.read(); if (done) return; yield value; } }
+  finally { reader.releaseLock(); }
+}
+$('files').onchange=async e=>{
+  const year=Number($('year').value), day=Wrapped.calendar(year,zone), rows=[];
+  $('choose').disabled=true;
+  try {
+    for (const f of e.target.files) {
+      put('notice','Reading '+f.name+'…');
+      for await (const obj of Wrapped.objects(chunks(f))) {
+        const row=Wrapped.chat(obj,day);
+        if (row) rows.push(row);
+      }
+    }
+    if (!rows.length) { put('notice','No dated user messages found for '+year+'. Previous results are unchanged.'); return; }
+    render(initial.concat(rows),year);
+    put('notice','Loaded '+count(Wrapped.unique(rows).length,'exported thread')+'. Each selection replaces the previous import.');
+    $('coverage').scrollIntoView({block:'center'});
+  } catch { put('notice','Could not read this export. Select unzipped conversations JSON files.'); }
+  finally { $('choose').disabled=false; e.target.value=''; }
+};
+</script>
+</html>
