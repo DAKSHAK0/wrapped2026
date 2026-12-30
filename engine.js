@@ -7,7 +7,7 @@ const Wrapped = (() => {
     'create build write find next work review make read does show suggest explain look ' +
     'lets project chatgpt codex chat chats file files code http https com www').split(' '));
 
-  function calendar(year, zone) {
+  function localDate(zone) {
     const fmt = new Intl.DateTimeFormat('en-CA', {
       timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit'
     });
@@ -17,7 +17,30 @@ const Wrapped = (() => {
       const date = new Date(Number.isFinite(n) ? (n < 1e11 ? n * 1000 : n) : stamp);
       if (!Number.isFinite(+date)) return null;
       const parts = Object.fromEntries(fmt.formatToParts(date).map(p => [p.type, p.value]));
-      return Number(parts.year) === year ? [parts.year, parts.month, parts.day].join('-') : null;
+      return [parts.year, parts.month, parts.day].join('-');
+    };
+  }
+
+  // Inclusive dates. On Feb 29 the previous anniversary is Feb 28.
+  function period(year, zone, now = Date.now()) {
+    if (year != null) {
+      if (!Number.isInteger(year) || year < 2000 || year > 2100)
+        throw Error('Choose a year from 2000 to 2100.');
+      return {start:year+'-01-01', end:year+'-12-31'};
+    }
+    const end = localDate(zone)(now);
+    const [y,m,d] = end.split('-').map(Number);
+    const last = new Date(Date.UTC(y-1,m,0)).getUTCDate();
+    const start = new Date(Date.UTC(y-1,m-1,Math.min(d,last)+1)).toISOString().slice(0,10);
+    return {start,end};
+  }
+
+  function calendar(range, zone) {
+    const {start,end} = typeof range === 'object' && range ? range : period(range,zone);
+    const date = localDate(zone);
+    return stamp => {
+      const d = date(stamp);
+      return d && d >= start && d <= end ? d : null;
     };
   }
 
@@ -128,9 +151,17 @@ const Wrapped = (() => {
     return [...byId.values()];
   }
 
-  function summary(records) {
+  function summary(records, range) {
     const rows = unique(records), days = new Map(), topics = new Map();
-    const months = Array.from({length:12}, () => ({threads:0, messages:0, terms:new Map()}));
+    const months = [];
+    const monthIndex = new Map();
+    const cursor = new Date(range.start.slice(0,7)+'-01');
+    while (cursor.toISOString().slice(0,10) <= range.end) {
+      const key = cursor.toISOString().slice(0,7);
+      monthIndex.set(key,months.length);
+      months.push({key, threads:0, messages:0, terms:new Map()});
+      cursor.setUTCMonth(cursor.getUTCMonth()+1);
+    }
     const sources = {Codex:0, ChatGPT:0};
     let messages = 0, words = 0, metadata = 0;
     const bump = (map, key) => map.set(key, (map.get(key) || 0) + 1);
@@ -141,7 +172,7 @@ const Wrapped = (() => {
       const active = new Set();
       for (const [d, n] of r.messages ? r.dates : [[r.start,0]]) {
         bump(days, d);
-        const index = Number(d.slice(5,7))-1;
+        const index = monthIndex.get(d.slice(0,7));
         months[index].messages += n;
         active.add(index);
       }
@@ -163,6 +194,6 @@ const Wrapped = (() => {
       topics:ranked(topics).slice(0,10),
       months:months.map(m => ({...m,terms:ranked(m.terms).slice(0,3)}))};
   }
-  return {calendar, record, chat, objects, unique, summary};
+  return {period, calendar, record, chat, objects, unique, summary};
 })();
 if (typeof module !== 'undefined') module.exports = Wrapped;

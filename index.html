@@ -47,6 +47,9 @@ footer{padding-bottom:36px}
 #notice{color:var(--lime)}
 aside .buttons{margin-top:20px}
 #year{width:100px}
+#period{border-radius:18px;background:var(--ink);color:var(--paper);font:inherit;padding:9px}
+#bars button small{display:block;font-size:10px;letter-spacing:0}
+@media(max-width:520px){#bars{overflow-x:auto}#bars button{min-width:32px}}
 [hidden]{display:none!important}
 @media(max-width:640px){
 main{padding:12px}header small{font-size:10px}button{padding:8px 11px}
@@ -60,14 +63,15 @@ main{padding:12px}header small{font-size:10px}button{padding:8px 11px}
 <header><small>ChatGPT + Codex</small><div class="buttons"><button id="print" hidden>Print / PDF</button><button id="add">Add chats ↗</button></div></header>
 <section class="hero">
 <svg viewBox="0 0 500 500" aria-hidden="true"><g id="petals"></g><circle cx="250" cy="250" r="90" fill="#1b1727"/><circle cx="250" cy="250" r="47" fill="#dcff76"/><circle cx="250" cy="250" r="12" fill="#1b1727"/></svg>
-<small>Your year in conversation</small>
+<small id="interval">Your year in conversation</small>
 <h1><span id="label"></span><br>Wrapped</h1>
-<p id="tagline">See what kept you curious this year.</p>
+<p id="tagline">See what kept you curious over the past year.</p>
 </section>
 <aside id="importer">
 <h3>Add your ChatGPT history</h3>
 <p>Unzip your ChatGPT data export and select all conversations JSON files together. Your browser processes them locally. Reload to clear the imported data.</p>
-<div class="buttons"><label for="year">Year</label><input id="year" type="number" min="2000" max="2100" required>
+<div class="buttons"><label for="period">Period</label><select id="period"><option value="rolling">Last 12 months</option><option value="fixed">Calendar year</option></select>
+<input id="year" aria-label="Calendar year" hidden type="number" min="2000" max="2100" required>
 <button class="primary" id="choose">Choose JSON files</button><input type="file" id="files" multiple accept=".json" hidden>
 <button id="reset">Reset</button></div>
 <p role="status" id="notice"></p>
@@ -98,7 +102,7 @@ const $ = id => document.getElementById(id);
 const put = (id,txt) => $(id).textContent = txt;
 const num = n => n.toLocaleString('en-US');
 const count = (n,noun) => num(n)+' '+noun+(n===1?'':'s');
-const label = d => new Date(d).toLocaleDateString('en-GB',{month:'short',day:'numeric',timeZone:'UTC'});
+const label = d => new Date(d).toLocaleDateString('en-GB',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'});
 const names = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ');
 function add(parent,tag,text) {
   const el = document.createElement(tag); el.textContent = text; parent.append(el); return el;
@@ -109,7 +113,11 @@ for (let i=0;i<24;i++) {
   for (const [k,v] of Object.entries(attrs)) petal.setAttribute(k,v);
   $('petals').append(petal);
 }
-$('year').value = seed?.year || 2026;
+$('year').value = seed?.year || new Date().getFullYear();
+$('period').value = seed?.year ? 'fixed' : 'rolling';
+$('period').disabled = !!initial.length;
+$('period').onchange = () => { $('year').hidden = $('period').value !== 'fixed'; };
+$('period').onchange();
 $('year').disabled = !!initial.length;
 $('importer').hidden = !!initial.length;
 for (const item of Array.isArray(story.cards) ? story.cards : []) {
@@ -117,28 +125,38 @@ for (const item of Array.isArray(story.cards) ? story.cards : []) {
   $('story').hidden = false;
   const div = add($('story'),'div',''); add(div,'h3',item.title); add(div,'p',item.body);
 }
-function render(records,year) {
-  const s = Wrapped.summary(records);
-  put('label',year);
-  document.title = year+' Wrapped';
+function selection() {
+  const year = $('period').value === 'fixed' ? Number($('year').value) : null;
+  return {year, range:initial.length ? seed.range : Wrapped.period(year,zone)};
+}
+function render(records,{year,range}) {
+  const s = Wrapped.summary(records,range);
+  put('label',year || 'Your year');
+  put('interval',label(range.start)+' – '+label(range.end));
+  document.title = (year || 'Last 12 months')+' Wrapped';
   $('results').hidden = $('print').hidden = !s.threads;
   if (!s.threads) return;
   const best = Math.max(...s.months.map(m=>m.threads));
   const peakMonth = s.months.findIndex(m=>m.threads===best);
-  put('tagline',story.headline || names[peakMonth]+' led the year with '+count(best,'active thread')+'.');
+  const shortMonth = m => names[Number(m.key.slice(5))-1];
+  const monthName = m => shortMonth(m)+' '+m.key.slice(0,4);
+  put('tagline',story.headline || monthName(s.months[peakMonth])+' led the year with '+count(best,'active thread')+'.');
   put('coverage',s.sources.Codex+' Codex · '+s.sources.ChatGPT+' ChatGPT · '+s.metadata+' with dates only · '+zone);
   put('total',count(s.threads,'thread'));
   put('volume',count(s.days,'active day')+' · '+(s.messages?count(s.messages,'user message')+' · '+count(s.words,'word')+' in available prompts':'Only thread metadata was available.'));
   $('bars').replaceChildren();
+  $('bars').style.gridTemplateColumns='repeat('+s.months.length+',minmax(32px,1fr))';
+  $('bars').style.overflowX='auto';
   s.months.forEach((m,i)=>{
     const button=add($('bars'),'button',num(m.threads));
-    button.setAttribute('aria-label',names[i]+' · '+count(m.threads,'thread'));
+    button.setAttribute('aria-label',monthName(m)+' · '+count(m.threads,'thread'));
     const bar=add(button,'i','');
     bar.style.height=(m.threads?Math.max(5,145*m.threads/best):2)+'px';
-    add(button,'span',names[i]);
+    add(button,'span',shortMonth(m));
+    if (!year) add(button,'small',m.key.slice(2,4));
     button.onclick=()=>{
       for (const b of $('bars').children) b.setAttribute('aria-pressed',String(b===button));
-      put('month',names[i]+' · '+(m.threads?count(m.threads,'thread')+(m.messages?' · '+count(m.messages,'message'):'')+
+      put('month',monthName(m)+' · '+(m.threads?count(m.threads,'thread')+(m.messages?' · '+count(m.messages,'message'):'')+
         (m.terms.length?' · '+m.terms.map(([term])=>term).join(' / '):''):'No activity in this snapshot.'));
     };
   });
@@ -153,23 +171,23 @@ function render(records,year) {
   put('top',s.topics[0]?.[0] || '');
   for (const [word,n] of s.topics) add($('topics'),'span',word+' · '+num(n));
   const skipped = (seed?.warnings?.invalidLines||0)+(seed?.warnings?.noMetadata||0);
-  put('method','Based on available records from '+label(s.first)+' to '+label(s.last)+' '+year+
+  put('method','Based on available records from '+label(s.first)+' to '+label(s.last)+
     '. Activity uses dated user messages, or creation dates for metadata-only threads. A thread can appear in several months. Monthly keywords describe the whole thread. Counts may include automated prompts. '+
     (skipped?skipped+' malformed lines or sessions without metadata were skipped. ':'')+
     'This private report may contain sensitive terms. Review it before sharing.');
 }
-render(initial,Number($('year').value));
+render(initial,selection());
 $('add').onclick=()=>{ $('importer').hidden=false; $('importer').scrollIntoView({block:'center'}); $('choose').focus(); };
 $('reset').onclick=()=>location.reload();
 $('print').onclick=()=>window.print();
-$('choose').onclick=()=>{if ($('year').reportValidity()) $('files').click();};
+$('choose').onclick=()=>{if ($('year').hidden || $('year').reportValidity()) $('files').click();};
 async function* chunks(file) {
   const reader=file.stream().pipeThrough(new TextDecoderStream()).getReader();
   try { while (true) { const {done,value}=await reader.read(); if (done) return; yield value; } }
   finally { reader.releaseLock(); }
 }
 $('files').onchange=async e=>{
-  const year=Number($('year').value), day=Wrapped.calendar(year,zone), rows=[];
+  const choice=selection(), day=Wrapped.calendar(choice.range,zone), rows=[];
   $('choose').disabled=true;
   try {
     for (const f of e.target.files) {
@@ -179,8 +197,8 @@ $('files').onchange=async e=>{
         if (row) rows.push(row);
       }
     }
-    if (!rows.length) { put('notice','No dated user messages found for '+year+'. Previous results are unchanged.'); return; }
-    render(initial.concat(rows),year);
+    if (!rows.length) { put('notice','No dated user messages found for this period. Previous results are unchanged.'); return; }
+    render(initial.concat(rows),choice);
     put('notice','Loaded '+count(Wrapped.unique(rows).length,'exported thread')+'. Each selection replaces the previous import.');
     $('coverage').scrollIntoView({block:'center'});
   } catch { put('notice','Could not read this export. Select unzipped conversations JSON files.'); }

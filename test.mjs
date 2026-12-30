@@ -7,7 +7,8 @@ import {execFileSync} from 'node:child_process';
 import W from './engine.js';
 import {session,report} from './wrapped.mjs';
 
-const day = W.calendar(2026,'UTC');
+const range = W.period(2026,'UTC');
+const day = W.calendar(range,'UTC');
 const stamp = '2026-01-02T11:00:00Z';
 const user = text => ({message:{author:{role:'user'},create_time:stamp,content:{parts:[text]}}});
 const chat = {id:'a',title:'Origami',create_time:1700000000,current_node:'b',mapping:{
@@ -46,11 +47,11 @@ test('deduplicate sources and count active days, threads and months separately',
   const meta=W.record('ChatGPT','a','Origami',stamp,day).finish(true);
   const r=W.record('Codex','a','',stamp,day);
   for(const d of ['2026-01-31','2026-01-31','2026-02-01']) r.add(d,'Paper origami');
-  const s=W.summary([meta,r.finish(),W.chat(chat,day),r.finish(),null]);
+  const s=W.summary([meta,r.finish(),W.chat(chat,day),r.finish(),null],range);
   assert.deepEqual([s.threads,s.messages,s.days,s.streak,s.metadata],[2,4,3,2,0]);
   assert.deepEqual(s.months.slice(0,2).map(x=>x.threads),[2,1]);
-  assert.equal(W.summary([meta]).messages,0);
-  assert.equal(W.summary([]).threads,0);
+  assert.equal(W.summary([meta],range).messages,0);
+  assert.equal(W.summary([],range).threads,0);
 });
 test('prefer Codex user events over fallback and skip subagents',async t=>{
   const file=join(temp(t),'rollout-test.jsonl'), warnings={invalidLines:0,noMetadata:0};
@@ -77,8 +78,34 @@ test('standalone output escapes story text and excludes raw prompts',()=>{
 test('CLI merges split files and refuses to overwrite',t=>{
   const dir=temp(t), file=join(dir,'data.json'), out=join(dir,'result.html');
   writeFileSync(file,JSON.stringify([chat]));
-  const run=()=>execFileSync(process.execPath,['wrapped.mjs','--chatgpt',file,'--chatgpt',file,'--out',out],{stdio:'pipe'});
+  const run=()=>execFileSync(process.execPath,['wrapped.mjs','--year','2026','--chatgpt',file,'--chatgpt',file,'--out',out],{stdio:'pipe'});
   assert.equal(JSON.parse(run()).threads,1);
   assert.ok(readFileSync(out,'utf8').includes('Wrapped'));
   assert.throws(run);
+});
+
+test('rolling year includes today and splits the partial months across years',()=>{
+  const range=W.period(null,'UTC','2027-04-12T14:58:00Z');
+  assert.deepEqual(range,{start:'2026-04-13',end:'2027-04-12'});
+  const day=W.calendar(range,'UTC');
+  assert.equal(day('2026-04-12T23:59:59Z'),null);
+  assert.equal(day('2027-04-13T00:00:00Z'),null);
+  const r=W.record('Codex','x','',null,day);
+  for (const d of [range.start,'2026-12-31','2027-01-01',range.end]) r.add(d,'test');
+  const stats=W.summary([r.finish()],range);
+  assert.equal(stats.streak,2);
+  assert.equal(stats.months.length,13);
+  assert.deepEqual(stats.months.filter(m=>m.messages).map(m=>m.key),['2026-04','2026-12','2027-01','2027-04']);
+});
+test('leap day, year end and local midnight',()=>{
+  assert.equal(W.period(null,'UTC','2028-02-29').start,'2027-03-01');
+  const r = W.period(null,'Asia/Tokyo','2026-12-31T16:00:00Z');
+  assert.deepEqual(r,{start:'2026-01-02',end:'2027-01-01'});
+  assert.deepEqual(W.period(null,'UTC','2026-12-31'),W.period(2026,'UTC'));
+});
+test('CLI uses a rolling year without flags and embeds the date range', t=>{
+  const out=join(temp(t),'rolling.html');
+  const stats=JSON.parse(execFileSync(process.execPath,['wrapped.mjs','--out',out,'--zone','UTC'],{stdio:'pipe'}));
+  assert.deepEqual(stats.range,W.period(null,'UTC'));
+  assert.ok(readFileSync(out,'utf8').includes(JSON.stringify(stats.range)));
 });

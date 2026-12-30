@@ -67,9 +67,9 @@ async function main() {
     console.log('node wrapped.mjs [--codex] [--home CODEX_HOME] [--index threads.json] [--chatgpt conversations.json] [--year 2026] [--zone Europe/Paris] [--story story.json] [--out private/Wrapped.html]');
     return;
   }
-  const year = Number(v.year || 2026), zone = v.zone || Intl.DateTimeFormat().resolvedOptions().timeZone;
-  if (!Number.isInteger(year) || year < 2000 || year > 2100) throw Error('Choose a year from 2000 to 2100.');
-  const day = W.calendar(year,zone), rows = [], warnings = {invalidLines:0,noMetadata:0};
+  const year = v.year == null ? null : Number(v.year), zone = v.zone || Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const range = W.period(year,zone);
+  const day = W.calendar(range,zone), rows = [], warnings = {invalidLines:0,noMetadata:0};
   if (v.codex || v.home) {
     const root = v.home || process.env.CODEX_HOME || join(homedir(),'.codex');
     for (const folder of ['sessions','archived_sessions']) {
@@ -95,14 +95,14 @@ async function main() {
       if (row) rows.push(row);
     }
   }
-  const records = W.unique(rows), stats = W.summary(records);
+  const records = W.unique(rows), stats = W.summary(records,range);
   const story = v.story ? json(v.story) : {};
   if (!story || typeof story !== 'object' || Array.isArray(story)) throw Error('Expected a story object.');
-  const out = resolve(v.out || 'private/Wrapped-' + year + '.html');
+  const out = resolve(v.out || 'private/Wrapped-' + (year || range.end) + '.html');
   if (!out.toLowerCase().endsWith('.html')) throw Error('Use an .html output path.');
   mkdirSync(dirname(out), {recursive:true,mode:0o700});
-  writeFileSync(out,report({year,zone,records,story,warnings}),{mode:0o600,flag:'wx'});
-  console.log(JSON.stringify({year,zone,...stats,warnings,out},null,2));
+  writeFileSync(out,report({year,range,zone,records,story,warnings}),{mode:0o600,flag:'wx'});
+  console.log(JSON.stringify({year,range,zone,...stats,warnings,out},null,2));
   if (!stats.threads) console.error('No activity found. Open the generated file to add a ChatGPT export.');
 }
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
